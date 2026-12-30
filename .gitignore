@@ -15,8 +15,9 @@ local.properties
 .externalNativeBuild/
 captures/
 
-# Local agent working notes
+# Local agent working notes (not for GitHub)
 /agent_docs/
+AGENT_AD.md
 
 # OS files
 .DS_Store
