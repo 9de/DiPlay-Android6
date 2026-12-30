@@ -46,6 +46,37 @@ APK, so wired/wireless auth works without a CH341 adapter.
 BYD-specific extras (DiLink dashboard map, HUD, BYD ambient lights, BYD car-button keys, ADB
 hotspot automation, vehicle data) do not apply to the iQ 5 and simply stay off/unavailable.
 
+## USB troubleshooting on the iQ 5
+
+Wired CarPlay on the iQ 5 can fail even though wireless CarPlay works. In a real iQ 5 diagnostic
+report the USB path reached the iPhone (USB configuration 6 selected, iAP2 control channel open,
+MFi authentication accepted) and then the iPhone dropped off the USB bus with
+`USB iPhone detached` / `Android could not queue USBMUX read request` — about 30–85 ms after
+DiPlay sent the iAP2 power offer (`availableCurrentMa=1500`). That pattern points to the USB port
+not sustaining the offered charging current, or MTK USB-network interference.
+
+Try these in order:
+
+1. **Lower the USB charging offer:** **Settings → Connection → USB connection → iPhone charging**
+   → **Medium (1 A)**, then **Low (0.5 A)** if needed. Unplug and replug the iPhone; the setting
+   applies at the next USB connection. Charging is slower, but CarPlay draws less current.
+2. **Turn off the iQ 5's Wi-Fi while using wired CarPlay** (Android Settings → Wi-Fi off). CarPlay
+   over USB gets its data from the iPhone's own cellular connection; on some MTK head units an
+   active Wi-Fi connection interferes with the USB NCM IPv6 link. If it then works, keep Wi-Fi off
+   for wired sessions. (An upstream report with the same `could not queue USBMUX read request`
+   error was fixed this way: shihabal3amri/DiPlay#1326.)
+3. **Cable/port:** use a short data-capable Lightning/USB-C cable plugged directly into the iQ 5's
+   data USB port (no hub or extension cable). Try another USB port if the unit has one; a
+   charge-only port cannot work.
+4. **Replug cleanly:** after a failed attempt, unplug the iPhone for a few seconds, close and reopen
+   DiPlay, then plug it in again and wait up to 20 s.
+
+Useful log lines to look for in a diagnostic report:
+
+- `wired iap2 mfi ... authentication-succeeded` + `carplay-availability` + `wired iap2 tx=0x4301 carplay-start-session`: the head unit side worked up to starting CarPlay.
+- `USB iPhone detached deviceId=...` right after `iap2 power/subscriptions sent availableCurrentMa=1500`: the iPhone physically left the USB bus; try steps 1–3.
+- `wired iPhone not listed by Android; USB devices=[]`: Android sees no USB device at the port (unplugged, charge-only port/cable, or the port cut power).
+
 ## What changed for Android 6.0
 
 Build:
