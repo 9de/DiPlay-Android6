@@ -18,7 +18,7 @@ import com.shilapi.xcertplay.host.R
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.util.concurrent.CompletableFuture
+import com.shilapi.xcertplay.compat.CompatFuture
 import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -178,7 +178,7 @@ class AmbientAlbumUiScreenshotsTest {
         val activity = Robolectric.buildActivity(DiPlayActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.applicationInfo.flags = activity.applicationInfo.flags or android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL
-        activity.ambientSupportCheck = { CompletableFuture.completedFuture(false) }
+        activity.ambientSupportCheck = { CompatFuture.completedFuture(false) }
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "showAmbientConfiguration")
         shadowOf(Looper.getMainLooper()).idle()
         val dialog = ShadowAlertDialog.getLatestAlertDialog()

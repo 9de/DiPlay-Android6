@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.transport
 
+import android.os.Build
 import android.annotation.SuppressLint
 import com.shilapi.xcertplay.compat.Base64Compat
 import java.io.ByteArrayInputStream
@@ -48,7 +49,10 @@ object LockdownTlsEngineFactory {
             }
             return context.createSSLEngine(PEER_HOST, PEER_PORT).apply {
                 useClientMode = true
-                sslParameters = sslParameters.apply { endpointIdentificationAlgorithm = null }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    // SSLParameters.setEndpointIdentificationAlgorithm is API 24; the API 23 default is null.
+                    sslParameters = sslParameters.apply { endpointIdentificationAlgorithm = null }
+                }
             }
         } finally {
             password.fill('\u0000')

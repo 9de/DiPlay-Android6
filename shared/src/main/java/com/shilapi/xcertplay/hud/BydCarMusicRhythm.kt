@@ -7,7 +7,7 @@ import android.util.Log
 import com.shilapi.xcertplay.adb.AdbKeys
 import com.shilapi.xcertplay.adb.LocalAdb
 import java.lang.reflect.Method
-import java.util.concurrent.CompletableFuture
+import com.shilapi.xcertplay.compat.CompatFuture
 import java.util.concurrent.Executors
 
 /**
@@ -73,8 +73,8 @@ object BydCarMusicRhythm {
      * Whether this head unit's audio service has the call, reachable from DiPlay itself or else over DiPlay's ADB
      * access; nothing is started.
      */
-    fun checkSupport(context: Context): CompletableFuture<Boolean> {
-        val result = CompletableFuture<Boolean>()
+    fun checkSupport(context: Context): CompatFuture<Boolean> {
+        val result = CompatFuture<Boolean>()
         val app = context.applicationContext
         executor.execute {
             val supported = runCatching { direct.supported(app) || helper.supported(app) }.getOrDefault(false)

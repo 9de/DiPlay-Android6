@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.media
 
+import android.os.Build
 import android.media.AudioFormat as AndroidAudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -786,9 +787,14 @@ internal class MicrophoneUplink(
      * Other apps' recordings carry no package name for a normal app, only their source.
      */
     private fun silenceDetail(manager: AudioManager, ownSession: Int): String {
-        val others = manager.activeRecordingConfigurations
-            .filter { it.clientAudioSessionId != ownSession }
-            .map { MicrophoneCaptureStats.sourceName(it.clientAudioSource) }
+        // AudioManager.getActiveRecordingConfigurations() is API 24.
+        val others = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            manager.activeRecordingConfigurations
+                .filter { it.clientAudioSessionId != ownSession }
+                .map { MicrophoneCaptureStats.sourceName(it.clientAudioSource) }
+        } else {
+            emptyList()
+        }
         return "audioMode=${manager.mode} otherRecordings=" +
             if (others.isEmpty()) "none" else others.take(MAX_LISTED_RECORDINGS).joinToString(",", "[", "]")
     }
@@ -1000,7 +1006,9 @@ private class PlatformMicrophoneRecorder(private val record: AudioRecord) : Micr
         record.read(buffer, offset, size, AudioRecord.READ_BLOCKING)
 
     override fun timestamp(into: AudioTimestamp): Boolean =
-        record.getTimestamp(into, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS
+        // AudioRecord.getTimestamp() is API 24; Android 6.0 has no capture timestamp.
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            record.getTimestamp(into, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS
 
     override fun release() = record.release()
 }

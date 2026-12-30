@@ -11,7 +11,7 @@ import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.media.AmbientColorSource
 import com.shilapi.xcertplay.media.AmbientIdleBehavior
 import com.shilapi.xcertplay.media.AmbientMusicSettings
-import java.util.concurrent.CompletableFuture
+import com.shilapi.xcertplay.compat.CompatFuture
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -35,7 +35,7 @@ class AmbientSettingsRedesignTest {
         activity = Robolectric.buildActivity(DiPlayActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         activity.applicationInfo.flags = activity.applicationInfo.flags or android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL
-        activity.ambientSupportCheck = { CompletableFuture.completedFuture(true) }
+        activity.ambientSupportCheck = { CompatFuture.completedFuture(true) }
     }
 
     private fun text(id: Int, vararg args: Any): String {

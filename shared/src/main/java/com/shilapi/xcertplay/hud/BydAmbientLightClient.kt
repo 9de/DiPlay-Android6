@@ -5,7 +5,7 @@ import android.util.Log
 import com.shilapi.xcertplay.adb.AdbKeys
 import com.shilapi.xcertplay.adb.LocalAdb
 import java.security.SecureRandom
-import java.util.concurrent.CompletableFuture
+import com.shilapi.xcertplay.compat.CompatFuture
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -31,11 +31,11 @@ internal class BydAmbientLightClient(context: Context) : AutoCloseable {
     private var lastApplyAtNanos = 0L
     @Volatile private var closed = false
 
-    private data class Pending(val generation: Long, val area: Int, val color: Int, val brightness: Int, val future: CompletableFuture<Applied>)
+    private data class Pending(val generation: Long, val area: Int, val color: Int, val brightness: Int, val future: CompatFuture<Applied>)
 
     fun status(): Status = status
 
-    fun read(): CompletableFuture<State> = submit {
+    fun read(): CompatFuture<State> = submit {
         val ticket = generation.get()
         ensure(ticket)
         val result = parseState(exchange("read")?.takeIf { it.startsWith("state=") }?.removePrefix("state=") ?: error("worker-read-failed"))
@@ -44,7 +44,7 @@ internal class BydAmbientLightClient(context: Context) : AutoCloseable {
     }
 
     /** Takes the sole restoration snapshot for this session; it is never refreshed by later applies. */
-    fun begin(restoreSeed: State? = null): CompletableFuture<State> = submit {
+    fun begin(restoreSeed: State? = null): CompatFuture<State> = submit {
         require(restoreSeed == null || BydAmbientLightPolicy.validSnapshot(restoreSeed.snapshot())) { "invalid-restore-seed" }
         check(status.phase == Phase.IDLE || status.phase == Phase.FAILED) { "session-already-active" }
         val ticket = generation.incrementAndGet()
@@ -71,9 +71,9 @@ internal class BydAmbientLightClient(context: Context) : AutoCloseable {
     }
 
     /** Latest-value queue, capped at 5 Hz. A replaced apply completes with CancellationException. */
-    fun apply(area: Int, color: Int, rawBrightness: Int): CompletableFuture<Applied> {
+    fun apply(area: Int, color: Int, rawBrightness: Int): CompatFuture<Applied> {
         require(BydAmbientLightPolicy.validApply(area, color, rawBrightness))
-        val result = CompletableFuture<Applied>()
+        val result = CompatFuture<Applied>()
         val ticket = generation.get()
         executor.execute {
             if (closed || status.phase != Phase.ACTIVE || ticket != generation.get()) {
@@ -92,8 +92,8 @@ internal class BydAmbientLightClient(context: Context) : AutoCloseable {
      * The lamp as the worker reads it now becomes the value the next apply is compared with, which ends a hold
      * (#1332). Runs on the executor like [apply], never in the middle of another exchange.
      */
-    fun rebase(): CompletableFuture<Unit> {
-        val result = CompletableFuture<Unit>()
+    fun rebase(): CompatFuture<Unit> {
+        val result = CompatFuture<Unit>()
         val ticket = generation.get()
         executor.execute {
             if (closed || status.phase != Phase.ACTIVE || ticket != generation.get()) {
@@ -111,7 +111,7 @@ internal class BydAmbientLightClient(context: Context) : AutoCloseable {
     }
 
     /** Restoration is never coalesced or dropped; queued cosmetic applies are discarded first. */
-    fun stop(): CompletableFuture<State?> = submit {
+    fun stop(): CompatFuture<State?> = submit {
         val ticket = generation.get()
         pending?.future?.completeExceptionally(java.util.concurrent.CancellationException("session-stopping")); pending = null
         keepAlive?.cancel(false); keepAlive = null
@@ -134,7 +134,7 @@ internal class BydAmbientLightClient(context: Context) : AutoCloseable {
     }
 
     /** Ends a begun session at raw brightness 1, preserving its current colors and area. */
-    fun stopAtMinimum(): CompletableFuture<State?> {
+    fun stopAtMinimum(): CompatFuture<State?> {
         val ticket = generation.get()
         return submit {
             check(ticket == generation.get()) { "stale-generation" }
@@ -167,7 +167,7 @@ internal class BydAmbientLightClient(context: Context) : AutoCloseable {
     }
 
     /** Invalidates outstanding work without restarting. EOF invokes the worker's restore-on-close path. */
-    fun cancelGeneration(): CompletableFuture<Unit> {
+    fun cancelGeneration(): CompatFuture<Unit> {
         val next = generation.incrementAndGet()
         return submit {
         pending?.future?.completeExceptionally(java.util.concurrent.CancellationException("stale-generation")); pending = null
@@ -206,8 +206,8 @@ internal class BydAmbientLightClient(context: Context) : AutoCloseable {
         }
     }
 
-    private fun <T> submit(block: () -> T): CompletableFuture<T> {
-        val f = CompletableFuture<T>()
+    private fun <T> submit(block: () -> T): CompatFuture<T> {
+        val f = CompatFuture<T>()
         if (closed) { f.completeExceptionally(IllegalStateException("client-closed")); return f }
         executor.execute { try { f.complete(block()) } catch (t: Throwable) { f.completeExceptionally(t) } }
         return f

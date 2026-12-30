@@ -20,7 +20,7 @@ import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.BydNavigationOutputs
 import com.shilapi.xcertplay.orchestration.CarPlayController
 import com.shilapi.xcertplay.orchestration.CarPlayVideoListener
-import java.util.concurrent.CompletableFuture
+import com.shilapi.xcertplay.compat.CompatFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -946,7 +946,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
     class LoadedUrl(val status: Int?, val data: ByteArray?, val location: String?,
         val headers: Map<String, List<String>> = emptyMap(), val file: VideoResourceFile? = null)
 
-    private val pendingUrls = ConcurrentHashMap<Long, CompletableFuture<Map<*, *>>>()
+    private val pendingUrls = ConcurrentHashMap<Long, CompatFuture<Map<*, *>>>()
     private val claimedReplies = HashSet<Long>() // guarded by urlRequestLock; a subset of pendingUrls
     private val nextUrlRequest = AtomicLong(1)
     private val urlRequestLock = Any()
@@ -1011,7 +1011,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 throw IphoneVideoResourceRejectedException("request_admission", id, admissionReason)
             }
         }
-        val answer = CompletableFuture<Map<*, *>>()
+        val answer = CompatFuture<Map<*, *>>()
         val (stream, item) = synchronized(urlRequestLock) {
             if (generation != relayItemGeneration || itemEpoch != urlItemEpoch || ticket?.isCurrent() == false) {
                 noteRelay("event=load_cancelled request=$id reason=item_changed_before_send")

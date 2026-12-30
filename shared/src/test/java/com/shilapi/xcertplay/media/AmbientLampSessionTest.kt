@@ -1,7 +1,7 @@
 package com.shilapi.xcertplay.media
 
 import com.shilapi.xcertplay.hud.BydAmbientLightPolicy
-import java.util.concurrent.CompletableFuture
+import com.shilapi.xcertplay.compat.CompatFuture
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -14,17 +14,17 @@ class AmbientLampSessionTest {
     private class Fake : AmbientLampSession.Client {
         var failed = false
         var seed: BydAmbientLightPolicy.Snapshot? = null
-        val begin = CompletableFuture<BydAmbientLightPolicy.Snapshot>()
-        val stopped = CompletableFuture<Unit>()
-        val applies = mutableListOf<Pair<Triple<Int, Int, Int>, CompletableFuture<AmbientLampSession.Outcome>>>()
+        val begin = CompatFuture<BydAmbientLightPolicy.Snapshot>()
+        val stopped = CompatFuture<Unit>()
+        val applies = mutableListOf<Pair<Triple<Int, Int, Int>, CompatFuture<AmbientLampSession.Outcome>>>()
         var stops = 0
         var closed = false
-        val rebases = mutableListOf<CompletableFuture<Unit>>()
+        val rebases = mutableListOf<CompatFuture<Unit>>()
         override fun unhealthy() = failed
-        override fun begin(seed: BydAmbientLightPolicy.Snapshot?): CompletableFuture<BydAmbientLightPolicy.Snapshot> { this.seed = seed; return begin }
-        override fun apply(desired: Triple<Int, Int, Int>) = CompletableFuture<AmbientLampSession.Outcome>().also { applies.add(desired to it) }
-        override fun rebase() = CompletableFuture<Unit>().also { rebases.add(it) }
-        override fun stop(): CompletableFuture<Unit> { stops++; return stopped }
+        override fun begin(seed: BydAmbientLightPolicy.Snapshot?): CompatFuture<BydAmbientLightPolicy.Snapshot> { this.seed = seed; return begin }
+        override fun apply(desired: Triple<Int, Int, Int>) = CompatFuture<AmbientLampSession.Outcome>().also { applies.add(desired to it) }
+        override fun rebase() = CompatFuture<Unit>().also { rebases.add(it) }
+        override fun stop(): CompatFuture<Unit> { stops++; return stopped }
         override fun close() { closed = true }
     }
     private class Harness {

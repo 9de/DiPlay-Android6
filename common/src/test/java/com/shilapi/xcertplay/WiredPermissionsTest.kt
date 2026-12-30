@@ -6,7 +6,7 @@ import org.junit.Test
 
 class WiredPermissionsTest {
     @Test fun wiredStartsRequestLocalNetworkOnlyOnAndroid17() {
-        assertEquals(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK), WiredPermissions.required(37))
+        assertEquals(listOf(Api37.ACCESS_LOCAL_NETWORK), WiredPermissions.required(37))
         assertEquals(emptyList<String>(), WiredPermissions.required(36))
         assertEquals(emptyList<String>(), WiredPermissions.required(25))
     }

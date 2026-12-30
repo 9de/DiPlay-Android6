@@ -2,7 +2,7 @@ package com.shilapi.xcertplay.media
 
 import com.shilapi.xcertplay.hud.BydAmbientLampHold
 import com.shilapi.xcertplay.hud.BydAmbientLightPolicy
-import java.util.concurrent.CompletableFuture
+import com.shilapi.xcertplay.compat.CompatFuture
 
 /** Serialized lamp lifecycle used by the real controller and fake-client tests. No audio or timer thread here. */
 internal class AmbientLampSession(
@@ -21,11 +21,11 @@ internal class AmbientLampSession(
 
     interface Client {
         fun unhealthy(): Boolean
-        fun begin(seed: BydAmbientLightPolicy.Snapshot?): CompletableFuture<BydAmbientLightPolicy.Snapshot>
-        fun apply(desired: Triple<Int, Int, Int>): CompletableFuture<Outcome>
+        fun begin(seed: BydAmbientLightPolicy.Snapshot?): CompatFuture<BydAmbientLightPolicy.Snapshot>
+        fun apply(desired: Triple<Int, Int, Int>): CompatFuture<Outcome>
         /** The lamp as read now becomes the worker's baseline, which ends a hold. */
-        fun rebase(): CompletableFuture<Unit>
-        fun stop(): CompletableFuture<Unit>
+        fun rebase(): CompatFuture<Unit>
+        fun stop(): CompatFuture<Unit>
         /** Called after stop completes; must close stdin/transport before returning control to future retries. */
         fun close()
     }
@@ -81,7 +81,7 @@ internal class AmbientLampSession(
             ready = false
             log("lamp begin retry=$failures seeded=${original != null}")
             val started = try { opening.begin(original) } catch (error: Throwable) {
-                CompletableFuture<BydAmbientLightPolicy.Snapshot>().also { it.completeExceptionally(error) }
+                CompatFuture<BydAmbientLightPolicy.Snapshot>().also { it.completeExceptionally(error) }
             }
             started.whenComplete { snapshot, error -> dispatch {
                 if (client !== opening || stopping) return@dispatch
@@ -108,7 +108,7 @@ internal class AmbientLampSession(
         applying = true
         val sentAt = rebases
         val future = try { owned.apply(command) } catch (error: Throwable) {
-            CompletableFuture<Outcome>().also { it.completeExceptionally(error) }
+            CompatFuture<Outcome>().also { it.completeExceptionally(error) }
         }
         future.whenComplete { outcome, error -> dispatch {
             if (client !== owned || stopping) return@dispatch
@@ -146,7 +146,7 @@ internal class AmbientLampSession(
         heldSince?.let { diagnostic("Ambient: lamp hold cleared ($reason) after ${now() - it} ms") }
         heldSince = null; heldDesired = null; rebases++
         val future = try { owned.rebase() } catch (error: Throwable) {
-            CompletableFuture<Unit>().also { it.completeExceptionally(error) }
+            CompatFuture<Unit>().also { it.completeExceptionally(error) }
         }
         future.whenComplete { _, error -> dispatch {
             if (client !== owned || stopping || error == null || ambientApplyCancelled(error)) return@dispatch
@@ -182,7 +182,7 @@ internal class AmbientLampSession(
         heldSince?.let { diagnostic("Ambient: lamp hold ended after ${now() - it} ms, lamp session stopping") }
         heldSince = null; heldDesired = null
         val stopped = try { old.stop() } catch (error: Throwable) {
-            CompletableFuture<Unit>().also { it.completeExceptionally(error) }
+            CompatFuture<Unit>().also { it.completeExceptionally(error) }
         }
         stopped.whenComplete { _, error -> dispatch {
             var uncertain = error != null

@@ -109,7 +109,12 @@ internal class CarBluetoothPlayerFocus(
                         override fun session(): MediaSession.Token? = browser.sessionToken
                     }
                 },
-                prepare = { session -> MediaController(app, session).transportControls.prepare() },
+                prepare = { session ->
+                    // TransportControls.prepare() is API 24; Android 6.0 cannot prepare a stopped player.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        MediaController(app, session).transportControls.prepare()
+                    }
+                },
                 after = { delayMillis, action -> main.postDelayed(action, delayMillis) },
             )
         }

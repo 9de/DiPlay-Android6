@@ -3818,7 +3818,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         sidePanelShown, sessionDisplay?.viewAreas?.sidePanel() != null,
         advancedAudioChannelMappingSupported, appNight,
         resources.configuration.densityDpi, resources.configuration.fontScale,
-        resources.configuration.locales.toLanguageTags(), resources.configuration.layoutDirection,
+        resources.configuration.localeTags(), resources.configuration.layoutDirection,
     )
 
     /** Brings a reused menu's status lines, icon and messages up to date, as a new menu would show them. */
@@ -7117,6 +7117,8 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     // Copies the SurfaceView's current picture (at half size) before its surface goes, waiting briefly for it.
     private fun captureLastPicture() {
+        // PixelCopy arrived in Android 7.0 (API 24); Android 6.0 keeps no last-picture snapshot.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
         val surfaceView = fallbackVideoView ?: return
         val bounds = fallbackVideoBounds ?: return
         if (!surfaceView.holder.surface.isValid) return

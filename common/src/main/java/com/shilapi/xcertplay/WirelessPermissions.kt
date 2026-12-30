@@ -8,7 +8,7 @@ import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 
 /**
  * Runtime permissions a wireless CarPlay start needs per Android release. Android 17 requires
- * [Manifest.permission.ACCESS_LOCAL_NETWORK] for local traffic, including the inbound AirPlay
+ * [Api37.ACCESS_LOCAL_NETWORK] for local traffic, including the inbound AirPlay
  * listener. A ROM where link-local IPv6 happened to work without it does not establish a general
  * permission exemption for IPv6.
  */
@@ -30,8 +30,8 @@ internal object WirelessPermissions {
             Manifest.permission.ACCESS_FINE_LOCATION,
         )
     }.let { permissions ->
-        if (sdkInt >= Build.VERSION_CODES.CINNAMON_BUN) {
-            permissions + Manifest.permission.ACCESS_LOCAL_NETWORK
+        if (sdkInt >= Api37.SDK_INT) {
+            permissions + Api37.ACCESS_LOCAL_NETWORK
         } else {
             permissions
         }

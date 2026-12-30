@@ -108,7 +108,7 @@ class WirelessPermissionRefusalTest {
         val activity = open()
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "setConnectionStage",
             ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType,
-                WirelessPermissions.refusalMessage(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))))
+                WirelessPermissions.refusalMessage(listOf(Api37.ACCESS_LOCAL_NETWORK))))
         assertEquals(activity.getString(R.string.could_not_start_carplay_return_to_diplay_and_check_app_per), stage(activity))
     }
 

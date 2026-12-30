@@ -8,7 +8,7 @@ import android.widget.Switch
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.media.AmbientColorSource
 import com.shilapi.xcertplay.media.AmbientMusicSettings
-import java.util.concurrent.CompletableFuture
+import com.shilapi.xcertplay.compat.CompatFuture
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -34,7 +34,7 @@ class AmbientMusicSettingsUiTest {
     }
 
     @Test fun cancelDoesNotApplyAnEnabledDraftOrCheckAccess() {
-        activity.ambientSupportCheck = { fail("Cancel must not start an access check"); CompletableFuture.completedFuture(false) }
+        activity.ambientSupportCheck = { fail("Cancel must not start an access check"); CompatFuture.completedFuture(false) }
         val dialog = open()
         enableSwitch(dialog).isChecked = true
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
@@ -61,7 +61,7 @@ class AmbientMusicSettingsUiTest {
 
     @Test fun failedReadOnlyCheckLeavesControlDisabledAndExplainsWhy() {
         var checks = 0
-        activity.ambientSupportCheck = { checks++; CompletableFuture.completedFuture(false) }
+        activity.ambientSupportCheck = { checks++; CompatFuture.completedFuture(false) }
         val dialog = open()
         enableSwitch(dialog).isChecked = true
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
@@ -74,7 +74,7 @@ class AmbientMusicSettingsUiTest {
     }
 
     @Test fun canceledDialogIgnoresACompletedSupportCheck() {
-        val pending = CompletableFuture<Boolean>()
+        val pending = CompatFuture<Boolean>()
         activity.ambientSupportCheck = { pending }
         val dialog = open()
         enableSwitch(dialog).isChecked = true
@@ -89,7 +89,7 @@ class AmbientMusicSettingsUiTest {
     }
 
     @Test fun theCarsRhythmIsSavedOnOnlyAfterItsCheckPasses() {
-        activity.carRhythmSupportCheck = { CompletableFuture.completedFuture(false) }
+        activity.carRhythmSupportCheck = { CompatFuture.completedFuture(false) }
         var row = carRhythmSwitch()
         row.isChecked = true
         shadowOf(Looper.getMainLooper()).idle()
@@ -97,7 +97,7 @@ class AmbientMusicSettingsUiTest {
         assertFalse(row.isChecked)
         assertEquals(activity.getString(R.string.settings_ambient_car_rhythm_unavailable), ShadowToast.getTextOfLatestToast())
 
-        activity.carRhythmSupportCheck = { CompletableFuture.completedFuture(true) }
+        activity.carRhythmSupportCheck = { CompatFuture.completedFuture(true) }
         row = carRhythmSwitch()
         row.isChecked = true
         shadowOf(Looper.getMainLooper()).idle()
@@ -108,7 +108,7 @@ class AmbientMusicSettingsUiTest {
     }
 
     @Test fun aCheckThatEndsAfterTheSwitchWentOffLeavesItOff() {
-        val pending = CompletableFuture<Boolean>()
+        val pending = CompatFuture<Boolean>()
         activity.carRhythmSupportCheck = { pending }
         val row = carRhythmSwitch()
         row.isChecked = true

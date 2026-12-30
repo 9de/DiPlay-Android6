@@ -10,15 +10,15 @@ val localAuthenticationAssets = providers.environmentVariable("DIPLAY_AUTH_ASSET
 android {
     namespace = "com.shilapi.xcertplay"
     compileSdk {
-        version = release(37)
+        version = release(36)
     }
 
     defaultConfig {
         applicationId = "com.shihab.diplay"
-        minSdk = 24
-        targetSdk = 37
+        minSdk = 23
+        targetSdk = 36
         versionCode = 42
-        versionName = "0.2.23"
+        versionName = "0.2.23-iq5"
 
     }
 
@@ -46,12 +46,20 @@ android {
             optimization {
                 enable = false
             }
-            signingConfig = signingConfigs.getByName("release")
+            // iQ 5 fork: use the upstream-style release keystore when its environment
+            // variables are supplied, otherwise sign with the local debug key so the
+            // release APK can still be sideloaded without extra setup.
+            signingConfig = if (providers.environmentVariable("ANDROID_KEYSTORE_PATH").isPresent) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         compose = true
@@ -59,6 +67,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(platform(libs.androidx.compose.bom))
     implementation(project(":common"))
     implementation(project(":shared"))

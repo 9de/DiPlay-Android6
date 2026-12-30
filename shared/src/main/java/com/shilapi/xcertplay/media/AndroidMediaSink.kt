@@ -5,7 +5,6 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat as AndroidAudioFormat
 import android.media.AudioManager
-import android.media.AudioRouting
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaCodecList
@@ -303,7 +302,9 @@ class AndroidMediaSink(
     private val videoReleasedListeners = ArrayList<() -> Unit>()
     // Closed decoders whose workers may still hold a codec on a surface until they exit; a surface
     // detach also waits for them.
-    private val closingVideoDecoders = ConcurrentHashMap.newKeySet<VideoDecoder>()
+    // Collections.newSetFromMap(ConcurrentHashMap) avoids ConcurrentHashMap.newKeySet(), an API 24 method.
+    private val closingVideoDecoders: MutableSet<VideoDecoder> =
+        java.util.Collections.newSetFromMap(ConcurrentHashMap<VideoDecoder, Boolean>())
     // How long a surface detach waits for decoders to confirm, and then for an unconfirmed one to exit
     // after it is closed. Variables so tests can shorten them.
     internal var detachTimeoutNanos = 2_000_000_000L
@@ -2127,7 +2128,8 @@ private class AudioRenderer(
     private var clockTrim: MediaClockTrim? = null
     /** Called when this call's track is routed to the earpiece; the sink moves the call to the loudspeaker. */
     @Volatile var onRoutedToEarpiece: (() -> Unit)? = null
-    private var routingListener: AudioRouting.OnRoutingChangedListener? = null
+    // Typed as Any so this class never resolves android.media.AudioRouting (API 24) on Android 6.0.
+    private var routingListener: Any? = null
     private var lastPcmWriteNs = 0L
     private var rebufferCount = 0
     private var rebufferPauseReportCount = 0
@@ -2388,8 +2390,8 @@ private class AudioRenderer(
             )
         }
         track = built
-        if (mappedChannel == AudioChannel.PHONE) {
-            val listener = AudioRouting.OnRoutingChangedListener { routing -> checkCallRoute(routing.routedDevice) }
+        if (mappedChannel == AudioChannel.PHONE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val listener = android.media.AudioRouting.OnRoutingChangedListener { routing -> checkCallRoute(routing.routedDevice) }
             if (runCatching { built.addOnRoutingChangedListener(listener, Handler(Looper.getMainLooper())) }.isSuccess) {
                 routingListener = listener
             }
@@ -2772,7 +2774,7 @@ private class AudioRenderer(
                         val fill = lostMusicFill?.silenceBefore(info.presentationTimeUs, size / frameBytes, fillLimitFrames()) ?: 0
                         if (fill > 0) writeSilence(fill)
                         writePcm(pcm, 0, size)
-                        if (lostMusicFill != null) underrunsAfterLastWrite = track?.underrunCount ?: 0
+                        if (lostMusicFill != null) underrunsAfterLastWrite = trackUnderruns(track)
                     }
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
                 }
@@ -2784,7 +2786,7 @@ private class AudioRenderer(
     /** The start level while the track still plays what it held before this buffer's hole, else 0. */
     private fun fillLimitFrames(): Int {
         val track = track ?: return 0
-        if (!playbackStarted || track.underrunCount != underrunsAfterLastWrite) return 0
+        if (!playbackStarted || trackUnderruns(track) != underrunsAfterLastWrite) return 0
         return startThresholdBytes / frameBytes
     }
 
@@ -2882,7 +2884,7 @@ private class AudioRenderer(
 
     private fun startPlayback(track: AudioTrack) {
         diagnosticStage = "track-play"
-        underrunsAtPlaybackStart = track.underrunCount
+        underrunsAtPlaybackStart = trackUnderruns(track)
         headAtPlaybackStart = track.playbackHeadPosition
         clockTrim?.measureAgain()
         track.play()
@@ -2959,7 +2961,7 @@ private class AudioRenderer(
             (playbackStarted && track.playState == AudioTrack.PLAYSTATE_PLAYING) to track.playbackHeadPosition
         } ?: return
         diagnosticStage = "track-restart"
-        underrunsAtPlaybackStart = track.underrunCount
+        underrunsAtPlaybackStart = trackUnderruns(track)
         clockTrim?.measureAgain()
         // A track that cannot be told to play was not started again, so the report does not say it was.
         if (runCatching { track.play() }.isFailure) return
@@ -2997,7 +2999,7 @@ private class AudioRenderer(
             audioFocusCoordinator.replace(old, rebuilt!!)
             runCatching { old.release() }
         } else {
-            statsLastUnderruns = runCatching { old.underrunCount }.getOrDefault(0)
+            statsLastUnderruns = trackUnderruns(old)
         }
         awaitingRebuiltTrack = true
         runCatching { report(MediaAudioLines.rebuilt(recreated)) }
@@ -3021,7 +3023,7 @@ private class AudioRenderer(
         if (mediaStartReported || playbackStartedNs == 0L || trackStall == null) return
         if (!force && nanoTime() - playbackStartedNs < MEDIA_START_REPORT_NS) return
         mediaStartReported = true
-        val line = MediaAudioLines.started(musicVolume, runCatching { track?.routedDevice?.type }.getOrNull(),
+        val line = MediaAudioLines.started(musicVolume, trackRoutedDevice(track)?.type,
             actualLegacyStreamType ?: 0)
         Log.i(TAG, line)
         runCatching { report(line) }
@@ -3038,6 +3040,14 @@ private class AudioRenderer(
             NavigationPlayback.played(navigationPlaybackToken, actualLegacyStreamType, bufferedMillis, priorityVoice)
         }
     }
+
+    /** AudioTrack.getUnderrunCount is API 24; Android 6.0 reports no count. */
+    private fun trackUnderruns(track: AudioTrack?): Int =
+        if (track != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) track.underrunCount else 0
+
+    /** AudioTrack.getRoutedDevice is API 24; Android 6.0 has no routing listener to report it. */
+    private fun trackRoutedDevice(track: AudioTrack?): AudioDeviceInfo? =
+        if (track != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) track.routedDevice else null
 
     private fun checkCallRoute(device: AudioDeviceInfo?) {
         if (device?.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) onRoutedToEarpiece?.invoke()
@@ -3113,7 +3123,7 @@ private class AudioRenderer(
     private fun maintainPlaybackBuffer() {
         val track = track ?: return
         if (bufferProgress.shouldRebuffer(streamChannel() == AudioChannel.MEDIA, playbackStarted,
-                track.underrunCount > underrunsAtPlaybackStart, queue.isEmpty(), track.playbackHeadPosition,
+                trackUnderruns(track) > underrunsAtPlaybackStart, queue.isEmpty(), track.playbackHeadPosition,
                 startThresholdBytes / 2L)) {
             // The hardware buffer has starved below the recovery floor. Pause without flushing
             // or discarding PCM, then use the configured start threshold again when music resumes.
@@ -3143,7 +3153,7 @@ private class AudioRenderer(
         val now = System.nanoTime()
         if (statsWindowStartNs == 0L) statsWindowStartNs = now
         if (!force && now - statsWindowStartNs < STATS_WINDOW_NS) return
-        val underruns = track?.underrunCount ?: 0
+        val underruns = trackUnderruns(track)
         val lastRx = lastArrivalNs.get()
         val currentTrack = track
         val playbackHeadFrames = currentTrack?.playbackHeadPosition
@@ -3155,12 +3165,12 @@ private class AudioRenderer(
         }
         val queuedFrames = playbackHeadFrames?.let { (totalWrittenFrames - it).coerceAtLeast(0L) }
         // A route decided before the listener was added reaches no callback; the stats see it.
-        if (mappedChannel == AudioChannel.PHONE) runCatching { checkCallRoute(currentTrack?.routedDevice) }
+        if (mappedChannel == AudioChannel.PHONE) runCatching { checkCallRoute(trackRoutedDevice(currentTrack)) }
         // "PHONE " marks the iPhone's own log lines, which the report drops, and it dropped every
         // call's playback line with it (#647).
         val channelName = if (mappedChannel == AudioChannel.PHONE) "CALL" else mappedChannel?.name
         val line = "audio stats audioType=${format.audioType} channel=$channelName " +
-            "routeType=${currentTrack?.routedDevice?.type ?: -1} codec=${format.codec} " +
+            "routeType=${trackRoutedDevice(currentTrack)?.type ?: -1} codec=${format.codec} " +
             "trackState=${currentTrack?.state ?: -1} playState=${currentTrack?.playState ?: -1} " +
             "sampleRate=${currentTrack?.sampleRate ?: format.sampleRate} " +
             "trackBufferFrames=${currentTrack?.bufferSizeInFrames ?: -1} " +
@@ -3247,7 +3257,11 @@ private class AudioRenderer(
         val track = track
         this.track = null
         if (track != null) {
-            routingListener?.let { listener -> runCatching { track.removeOnRoutingChangedListener(listener) } }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                (routingListener as? android.media.AudioRouting.OnRoutingChangedListener)?.let { listener ->
+                    runCatching { track.removeOnRoutingChangedListener(listener) }
+                }
+            }
             routingListener = null
             try {
                 track.pause()

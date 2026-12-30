@@ -12,7 +12,7 @@ class WirelessPermissionsTest {
             listOf(
                 Manifest.permission.BLUETOOTH_CONNECT,
                 Manifest.permission.NEARBY_WIFI_DEVICES,
-                Manifest.permission.ACCESS_LOCAL_NETWORK,
+                Api37.ACCESS_LOCAL_NETWORK,
             ),
             WirelessPermissions.required(WirelessHotspotMode.MANUAL, 37),
         )
@@ -37,7 +37,7 @@ class WirelessPermissionsTest {
         assertEquals(
             listOf(
                 Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.ACCESS_LOCAL_NETWORK,
+                Api37.ACCESS_LOCAL_NETWORK,
             ),
             WirelessPermissions.required(WirelessHotspotMode.EXISTING_WIFI, 37),
         )
@@ -54,9 +54,9 @@ class WirelessPermissionsTest {
             listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.ACCESS_COARSE_LOCATION)))
         assertEquals(nearby, WirelessPermissions.refusalMessage(listOf(Manifest.permission.BLUETOOTH_CONNECT)))
         assertEquals(nearby, WirelessPermissions.refusalMessage(
-            listOf(Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.ACCESS_LOCAL_NETWORK)))
+            listOf(Manifest.permission.NEARBY_WIFI_DEVICES, Api37.ACCESS_LOCAL_NETWORK)))
         // Android 17 with Nearby devices allowed: local network access alone is not under Nearby devices.
-        assertEquals(checkPermissions, WirelessPermissions.refusalMessage(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK)))
+        assertEquals(checkPermissions, WirelessPermissions.refusalMessage(listOf(Api37.ACCESS_LOCAL_NETWORK)))
     }
 
     // What is already allowed is left out of the request (#784).
@@ -71,8 +71,8 @@ class WirelessPermissionsTest {
         // Android 17 with Nearby devices allowed earlier: only local network access is left to ask for.
         val android17 = WirelessPermissions.required(WirelessHotspotMode.MANUAL, 37)
         assertEquals(
-            listOf(Manifest.permission.ACCESS_LOCAL_NETWORK),
-            WirelessPermissions.toRequest(android17, listOf(Manifest.permission.ACCESS_LOCAL_NETWORK)),
+            listOf(Api37.ACCESS_LOCAL_NETWORK),
+            WirelessPermissions.toRequest(android17, listOf(Api37.ACCESS_LOCAL_NETWORK)),
         )
         // Android 12 with Location allowed: Nearby devices alone.
         val android12 = WirelessPermissions.required(WirelessHotspotMode.MANUAL, 31)

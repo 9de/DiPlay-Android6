@@ -1,5 +1,8 @@
 # DiPlay
 
+> **FineDigital iQ 5 fork (Android 6.0 / API 23):** see [README-IQ5.md](README-IQ5.md) for the
+> Android 6.0 port, the ready-to-install `DiPlay-iQ5-0.2.23.apk`, and iQ 5 setup notes.
+
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
 **CarPlay for compatible BYD Android head units.** Wired and wireless, with the familiar DiAuto interface. Independent app: `com.shihab.diplay`.
